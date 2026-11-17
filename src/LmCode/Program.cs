@@ -51,6 +51,14 @@ public sealed partial class Program
         if (args.Count != rule.Metadata.Params.Count) throw Error.Host($"call entry '{rule.Metadata.Name}' expects {rule.Metadata.Params.Count} argument(s); found {args.Count}");
         return rule.Region.Execute(context, registry, args, rule.Metadata.Returns != "void");
     }
+    internal Value CallIsolated(int entry, Context context, Registry registry, IReadOnlyList<Value> args)
+    {
+        if (entry < 0 || entry >= entries.Count) throw Error.Host($"call entry index {entry} out of range ({entries.Count} entries)");
+        var rule = entries[entry];
+        if (args.Count != rule.Metadata.Params.Count) throw Error.Host($"call entry '{rule.Metadata.Name}' expects {rule.Metadata.Params.Count} argument(s); found {args.Count}");
+        Registry owner = rule.Region.boundRegistry ?? registry;
+        return rule.Region.Execute(context, registry, args, rule.Metadata.Returns != "void", enterRun: !owner.IsRunActive);
+    }
     public int ConstantCount => consts.Count;
     public int ImportCount => imports.Count;
     public int LocalCount => locals.Count;

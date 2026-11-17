@@ -71,6 +71,15 @@ public static class Router
                 if (rest && !last) throw Invalid($"'{{{name}...}}' must be the last segment");
                 segments[index] = new(rest ? SegmentKind.Rest : SegmentKind.Param, name);
             }
+            else if (text.Length >= 1 && text[0] == ':')
+            {
+                string inner = text[1..]; bool rest = inner.EndsWith("...", StringComparison.Ordinal);
+                string name = rest ? inner[..^3] : inner;
+                if (!IsName(name)) throw Invalid($"invalid parameter name '{name}'");
+                if (!names.Add(name)) throw Invalid($"duplicate parameter '{name}'");
+                if (rest && !last) throw Invalid($"':{name}...' must be the last segment");
+                segments[index] = new(rest ? SegmentKind.Rest : SegmentKind.Param, name);
+            }
             else
             {
                 if (text.AsSpan().IndexOfAny('{', '}') >= 0) throw Invalid($"malformed placeholder in segment '{text}'");

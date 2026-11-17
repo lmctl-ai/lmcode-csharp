@@ -56,3 +56,4 @@ R49: [v6 rule entry table](07-v6-entry-table.md).
 - [lmscript tests and releases](08-lmscript-releases.md)
 
 - [Invocation-owned results](09-invocation-results.md): per-slot sealed sinks, result contracts, strict metadata, invocation envelopes and canonical native fixtures.
+- [Standard REST endpoints & stateless CLI interfaces](10-std-rest-and-cli-interfaces.md): `lmcode_std_v3` 226 signatures, `RestGet`..`RestOptions` / `RestHandler` / `CliCommand` / `CliOption`, `:param` route syntax, `rest_config`, and `rest_cli`.

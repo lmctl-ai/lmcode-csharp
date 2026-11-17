@@ -29,12 +29,18 @@ public sealed partial class Program
     private static double Max(double a, double b) => double.IsNaN(a) ? a : double.IsNaN(b) ? b : a > b ? a : b > a ? b : a;
     private static bool Equal(Value a, Value b) { if (a.Kind != b.Kind) throw new Error("RUN_ERROR", $"cannot compare {a.KindName} with {b.KindName}"); return a.Kind switch { ValueKind.None => true, ValueKind.Int => a.AsInt() == b.AsInt(), ValueKind.Float => a.AsFloat() == b.AsFloat(), ValueKind.Str => a.AsStr().Equals(b.AsStr()), ValueKind.Bool => a.AsBool() == b.AsBool(), ValueKind.Obj => a.AsObj().Equals(b.AsObj()), _ => false }; }
 
-    public void Run(Context context, Registry registry) { _ = Execute(context, registry, Array.Empty<Value>(), false); }
-
-    private Value Execute(Context context, Registry registry, IReadOnlyList<Value> arguments, bool captureResult)
+    public void Run(Context context, Registry registry)
     {
         Registry owner = boundRegistry ?? registry;
-        owner.EnterRun(context);
+        bool autoRest = !context.Dry && owner.BeforeBodyRun is not null && owner.BeforeBodyRun(this, context, owner);
+        _ = Execute(context, registry, Array.Empty<Value>(), false);
+        if (autoRest && owner.AfterBodyRun is not null) owner.AfterBodyRun();
+    }
+
+    private Value Execute(Context context, Registry registry, IReadOnlyList<Value> arguments, bool captureResult, bool enterRun = true)
+    {
+        Registry owner = boundRegistry ?? registry;
+        if (enterRun) owner.EnterRun(context);
         try
         {
         var stack = new List<Value>(); var values = new Value[locals.Count]; var reader = new Reader(code);
@@ -137,7 +143,7 @@ public sealed partial class Program
             catch (Error e) { var line = LineOf(faultPc); if (line is not null) e.Locate(line.Number, line.Column); throw; }
         }
         }
-        finally { owner.ExitRun(context); }
+        finally { if (enterRun) owner.ExitRun(context); }
         return Value.None;
     }
     private static void ValidateDryResult(Context context, Binding binding, Value value)

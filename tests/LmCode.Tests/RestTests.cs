@@ -292,7 +292,7 @@ static class RestTests
             Equal(501, Http.TakeRequest(B("POST /a HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n"), 1024).Status, "501");
         });
         // ---- unit: registration, validation, lifecycle ----------------------------------------------------------
-        Case("registration: exactly the 18 declared signatures; the default registry is unchanged", () =>
+        Case("registration: all 20 declared signatures are in the default registry and bare RegisterRest", () =>
         {
             using var schema = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(Fixtures, "host.schema.json")));
             var declared = new List<string>();
@@ -302,14 +302,39 @@ static class RestTests
             foreach (var f in schema.RootElement.GetProperty("functions").EnumerateObject())
                 foreach (var o in f.Value.EnumerateArray()) declared.Add($"fn {f.Name}({string.Join(", ", o.GetProperty("params").EnumerateArray().Select(x => x.GetString()))}) -> {o.GetProperty("returns").GetString()}");
             declared.Sort(StringComparer.Ordinal);
-            Equal(18, declared.Count, "declared");
+            Equal(20, declared.Count, "declared");
             var plain = new Registry();
-            Equal(206, plain.Signatures().Length, "default catalog"); Equal(0, plain.HostSignatures().Length, "no host signatures");
-            Require(!plain.Signatures().Any(s => s.Contains("rest_") || s.Contains("RestExchange")), "no rest signature by default");
+            Equal(226, plain.Signatures().Length, "default catalog"); Equal(0, plain.HostSignatures().Length, "no host signatures");
+            Require(plain.Signatures().Where(s => s.Contains("rest_") || s.Contains("RestExchange")).SequenceEqual(declared), "rest signatures in default catalog");
             RestCatalog.RegisterRest(plain);
-            Require(plain.HostSignatures().SequenceEqual(declared), "exactly the declared 18");
-            Equal(224, plain.Signatures().Length, "206 + 18");
+            Equal(0, plain.HostSignatures().Length, "still standard signatures");
+            Equal(226, plain.Signatures().Length, "226");
             Require(!plain.Signatures().Any(s => s.Contains("rest_listen") || s.Contains("rest_port")), "no network functions");
+            var bare = new Registry(false);
+            RestCatalog.RegisterRest(bare);
+            Equal(20, bare.Signatures().Length, "bare RegisterRest");
+        });
+        Case("annotated std interfaces and colon params auto-register routes and support stateless CLI", () =>
+        {
+            var colon = Router.ParseRoute("GET", "/users/:id/files/:path...");
+            Equal(4, colon.Segments.Count, "segments");
+            Require(colon.Segments[1].Kind == SegmentKind.Param && colon.Segments[1].Value == "id", "param");
+            Require(colon.Segments[3].Kind == SegmentKind.Rest && colon.Segments[3].Value == "path", "rest");
+
+            var c = Bound(null,
+                ("get_item", "/items/:id", RestController.RestGetInterface),
+                ("post_item", "/items", RestController.RestPostInterface),
+                ("del_item", "DELETE /items/:id", RestController.HandlerInterface),
+                ("cmd_status", "status", RestController.CliCommandInterface),
+                ("opt_verbose", "--verbose", RestController.CliOptionInterface)).Controller;
+            c.Config("prefix", "/api");
+            c.Serve();
+            Require(c.Serving, "serving");
+            Equal(200, c.Table.Match("GET", "/api/items/42").Status, "GET /api/items/42");
+            Equal("42", c.Table.Match("GET", "/api/items/42").Params!["id"], "id=42");
+            Equal(200, c.Table.Match("POST", "/api/items").Status, "POST /api/items");
+            Equal(200, c.Table.Match("DELETE", "/api/items/42").Status, "DELETE /api/items/42");
+            Equal(200, c.Table.Match("GET", "/api/status").Status, "GET /api/status");
         });
         Case("rest_serve validation happens before any byte is read, in the pinned order", () =>
         {
@@ -404,6 +429,21 @@ static class RestTests
             byte[] big = Enumerable.Repeat((byte)'x', 1000).ToArray();
             var r = ParseResponses(ServeMemory([.. B("POST /sum HTTP/1.1\r\nContent-Length: 1000\r\n\r\n"), .. big, .. Get("/health")]), ["POST"]);
             Equal(500, r[0].Status, "not JSON: handler failure"); Equal(200, r[1].Status, "next request still served");
+        });
+        Case("stdio: annotated REST interfaces, colon params, and rest_cli dispatch against app.dslb", () =>
+        {
+            var rest = Suite(new MemoryStream(), new MemoryStream(), out var program);
+            rest.Run(program);
+            var rItem = rest.Dispatch(new("GET", "/items/42/detail", [], []));
+            Equal(200, rItem.Status, "item status"); Equal("item:42", L(rItem.Body), "item body");
+            var rAget = rest.Dispatch(new("GET", "/annotated/get/world", [], []));
+            Equal(200, rAget.Status, "aget status"); Equal("annotated-get:world", L(rAget.Body), "aget body");
+            var rApost = rest.Dispatch(new("POST", "/annotated/post", [], B("hello")));
+            Equal(201, rApost.Status, "apost status"); Equal("annotated-post:hello", L(rApost.Body), "apost body");
+            var rAhand = rest.Dispatch(new("GET", "/annotated/handler/ping", [], []));
+            Equal(200, rAhand.Status, "ahand status"); Equal("annotated-handler:GET:ping", L(rAhand.Body), "ahand body");
+            var rCli = rest.Dispatch(new("POST", "/cli-run", [], B("--format=json scan -- item1")));
+            Equal(200, rCli.Status, "cli status"); Equal("cli:scan:json:item1", L(rCli.Body), "cli body");
         });
         Console.WriteLine($"PASS rest tests ({passed} cases)");
         return passed;

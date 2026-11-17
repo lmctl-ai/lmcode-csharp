@@ -14,6 +14,9 @@ public sealed class Registry
     private int activeRuns;
     private bool defaultCollections;
     private ResultSink? resultSink;
+    internal Func<Program, Context, Registry, bool>? BeforeBodyRun;
+    internal Action? AfterBodyRun;
+    internal bool IsRunActive => Volatile.Read(ref activeRuns) != 0;
     /// <summary>Bind once per logical invocation; retain across body and entry calls.</summary>
     public void SetResultSink(ResultSink? sink)
     {
