@@ -1,5 +1,7 @@
 # lmcode-csharp
 
+Documentation: [Quick reference](https://www.lmctl.com/tools/lmcode-csharp/) | [LLM skill](https://www.lmctl.com/tools/lmcode-csharp/skill.html) | [Guide](https://www.lmctl.com/tools/lmcode-csharp/guide.html) | [Reference](https://www.lmctl.com/tools/lmcode-csharp/reference.html)
+
 A dependency-free .NET 8 SDK for embedding lmscript bytecode v6 in C# hosts. Namespace
 `LmCode` provides a typed registry, schema-bound loader, structural verifier, VM,
 per-run object context, and source-located errors. NativeAOT is supported without
@@ -172,7 +174,6 @@ responsible for their own I/O exceptions.
 
 MIT, Copyright (c) 2026 Lattice Systems LLC. See [LICENSE](LICENSE).
 
-
 ## Catalog v2: containers and immutable JSON
 
 The canonical v2 fragment adds typed `IntMap`/`FloatMap` and Int/Float/Str
@@ -202,7 +203,6 @@ which also compile the shared vectors. Implicit bundle parity is separately
 verified against a scratch build of compiler main; no private compiler source
 or credentials are required by this public SDK. Set `LMSCRIPT_BIN` to such a
 build and omit the explicit-mode variable to require implicit v2 parity.
-
 
 ## Catalog v3: byte codecs and map snapshots
 
