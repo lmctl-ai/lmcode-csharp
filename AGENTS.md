@@ -2,6 +2,14 @@
 
 lmcode-csharp is a dependency-free .NET 8 (NativeAOT-capable) SDK for embedding lmscript bytecode v6 in C# hosts: typed registry, schema-bound loader, verifier, VM and per-run object context. Namespace `LmCode`.
 
+## Relationships
+
+```repo-map
+repo: lmctl-ai/lmcode-csharp
+depends_on: lmctl-ai/lmcode, lmctl-ai/lmcode-cpp
+dependents: lmctl-ai/lmazure, lmctl-ai/lmcode-csharp-sample, lmctlhq/lmoffice
+```
+
 ## Start here
 
 Read [durable-memory/index.md](durable-memory/index.md) first (purpose, decisions, build/run/test, gotchas, open items), then README.md.
